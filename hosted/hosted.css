@@ -1,0 +1,27 @@
+* {box-sizing:border-box}
+body {font:16px/1.5 system-ui,sans-serif;color:#102443;margin:0 auto;padding:22px;width:min(1120px,100%)}
+nav,.actions {display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}
+nav {border-bottom:1px solid #ffffff55;padding-bottom:14px}
+nav a:first-child {font-weight:800;margin-right:auto;font-size:21px}
+a {color:#101f41;text-decoration:none;font-weight:600}
+a:hover {text-decoration:underline}
+.notice {text-align:center;font-size:14px}
+.container {align-items:center;justify-content:center;gap:6%;padding-top:6vh}
+.intro,.login-box,.text,.add_candidates {width:min(440px,100%);margin:0;text-align:center}
+.intro img {margin:0;height:auto;width:min(230px,60%)}
+.text {font-size:15px}
+.form {padding:2rem;width:100%;margin:auto}
+.form #heading {margin:0}
+button,.actions a,.button {font:600 15px system-ui;background:#17224a;color:white;border:none;border-radius:8px;cursor:pointer;padding:11px 16px;width:auto;height:auto}
+button:hover,.actions a:hover {background:#203e76}
+nav button {background:transparent;color:#122446;border:1px solid}
+.add_candidates {margin:48px auto}
+.input-field {width:100%;padding:10px;height:auto}
+.row_div,.col_div,.status_add {margin:0;display:block}
+.candidates,.profile,.tools {width:100%;height:auto;max-width:none;margin:28px 0;padding:18px;overflow:auto}
+table {width:100%;border-collapse:collapse;margin:0;border:none;line-height:1.4}
+tr,th,td {background:none;text-align:left;padding:14px 8px;border:0;border-bottom:1px solid #ffffff55;overflow-wrap:anywhere}
+tr:last-child td {border:0}
+td form {margin:0}
+h2 {text-align:center}
+@media(max-width:720px){body{padding:12px}.container{display:grid;padding-top:10px;gap:12px}.intro img{width:100px}.text{font-size:12px}.form{padding:20px}nav{gap:10px}nav a:first-child{width:100%;text-align:center}.candidates{padding:6px}table{font-size:13px}button{padding:8px 10px;font-size:13px}}
