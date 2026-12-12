@@ -104,7 +104,7 @@ function startPage(string $title): void {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= escape($title) ?> · eMATADAN</title>
-    <link rel="stylesheet" href="/hosted.css">
+    <link rel="stylesheet" href="/hosted.css?v=<?= filemtime(__DIR__ . '/hosted.css') ?>">
     <link rel="icon" href="/vote.svg" type="image/svg+xml">
 </head>
 <body>
