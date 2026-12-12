@@ -1,25 +1,13 @@
-<?php require __DIR__ . "/ballot.php"; ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>eMATADAN | Add candidate</title>
-    <link rel="stylesheet" href="addcandidate.css">
-    <link rel="icon" href="eMATADAN.png" type="image/icon type">
-    <link rel="stylesheet" href="hosted.css">
-</head>
-<body>
-<?php navigation(); ?>
-<div class="add_candidates">
-        <form method="post" action="addcandidate.php" class="form">
-            <?php csrf(); ?><input type="hidden" name="action" value="add"><p>Use fictional names only.</p><label for="candidate_name">Candidate Name</label><br>
-            <input type="text" class="input-field" id="candidate_name" name="candidate_name" maxlength="30" required><br>
-
-            <label for="position">Position</label><br>
-            <input type="text" class="input-field" id="position" name="position" maxlength="20" required><br>
-            <button type="submit" class="button">Submit</button>
-        </form>
-    </div>
-</body>
-</html>
+<?php require __DIR__.'/ballot.php'; startPage('Add candidate'); ?>
+<section class="panel">
+  <span class="eyebrow">Club representative</span>
+  <h1>Add a candidate</h1>
+  <form method="post">
+    <?php csrf(); ?>
+    <label for="name">Fictional candidate name</label>
+    <input type="text" id="name" name="candidate_name" minlength="2" maxlength="40" autocomplete="off" required>
+    <button class="primary" name="action" value="add">Add candidate</button>
+    <a href="admin_dashboard.php">Cancel</a>
+  </form>
+</section>
+<?php finishPage(); ?>

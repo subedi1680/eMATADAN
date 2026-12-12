@@ -1,42 +1,27 @@
 <?php
-require 'smtp/PHPMailerAutoload.php';
+declare(strict_types=1);
 
-function smtp_mailer($to, $subject, $msg){
-    $mail = new PHPMailer(); 
-    $mail->IsSMTP(); 
-    $mail->SMTPAuth = true; 
-    $mail->SMTPSecure = 'tls'; 
-    $mail->Host = "smtp.gmail.com";
-    $mail->Port = 587; 
-    $mail->IsHTML(true);
-    $mail->CharSet = 'UTF-8';
- 
-    $mail->Username = "subedi1680@gmail.com";
-    $mail->Password = "etta lkyv jwfo jbdi";
-    $mail->SetFrom("subedi1680@gmail.com");
-    $mail->Subject = $subject;
-    $mail->Body = $msg;
-    $mail->AddAddress($to);
-    $mail->SMTPOptions = array('ssl'=>array(
-        'verify_peer'=>false,
-        'verify_peer_name'=>false,
-        'allow_self_signed'=>false
-    ));
-    if(!$mail->Send()){
-        return $mail->ErrorInfo;
-    } else {
-        return 'Sent';
+// This optional legacy integration stays outside the guest document root.
+function smtp_mailer(string $to, string $subject, string $message): string {
+    $user = getenv('SMTP_USER');
+    $password = getenv('SMTP_PASSWORD');
+    $host = getenv('SMTP_HOST');
+    if (!$user || !$password || !$host || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        return 'Email unavailable';
     }
+    require_once __DIR__ . '/smtp/PHPMailerAutoload.php';
+    $mail = new PHPMailer();
+    $mail->isSMTP();
+    $mail->SMTPAuth = true;
+    $mail->SMTPSecure = 'tls';
+    $mail->Host = $host;
+    $mail->Port = 587;
+    $mail->CharSet = 'UTF-8';
+    $mail->Username = $user;
+    $mail->Password = $password;
+    $mail->setFrom($user, 'eMATADAN');
+    $mail->addAddress($to);
+    $mail->Subject = $subject;
+    $mail->Body = $message;
+    return $mail->send() ? 'Sent' : 'Email unavailable';
 }
-
-$email = "recipient@example.com";
-$subject = "Test Email";
-$message = "This is a test email.";
-$result = smtp_mailer($email, $subject, $message);
-
-if ($result === 'Sent') {
-    echo "Email sent successfully!";
-} else {
-    echo "Failed to send email. Error: " . $result;
-}
-?>

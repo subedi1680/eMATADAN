@@ -1,0 +1,3 @@
+# This directory contains archival application files. Serve hosted/ as DocumentRoot.
+Options -Indexes
+Require all denied

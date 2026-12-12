@@ -1,27 +1,21 @@
-<?php require __DIR__ . "/ballot.php"; ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>eMATADAN | Voter</title>
-    <link rel="stylesheet" href="stylevot.css">
-    <link rel="icon" href="eMATADAN.png" type="image/icon type">
-    <link rel="stylesheet" href="hosted.css">
-</head>
-<body>
-<?php navigation(); ?>
-<h2>Voter</h2>
-<p class="notice">Choose one representative. Reset the election to vote again.</p><div class="candidates">
-<table>
-                    <tr>
-                        <th>S.N.</th>
-                        <th>Candidate Name</th>
-                        <th>Candidate Position</th>
-                        <th>Action</th>
-                    </tr>
-                    <?php rows("vote"); ?>
-                </table>
-</div>
-</body>
-</html>
+<?php require __DIR__.'/ballot.php'; startPage('Vote'); ?>
+<section class="panel">
+  <span class="eyebrow">Practice ballot</span>
+  <h1>Club representative</h1>
+  <?php if (isset($_SESSION['vote'])): ?>
+    <p>You’ve already voted. Reset the election to try again.</p>
+    <a class="primary" href="result.php">View results →</a>
+  <?php else: ?>
+    <form method="post">
+      <?php csrf(); ?>
+      <fieldset>
+        <legend>Select one candidate, then cast your vote.</legend>
+        <?php foreach ($_SESSION['candidates'] as $id => [$name]): ?>
+          <label class="row"><input type="radio" name="id" value="<?= $id ?>" required> <?= escape($name) ?></label>
+        <?php endforeach; ?>
+      </fieldset>
+      <button class="primary" name="action" value="vote">Cast practice vote →</button>
+    </form>
+  <?php endif; ?>
+</section>
+<?php finishPage(); ?>

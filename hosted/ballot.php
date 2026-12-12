@@ -1,77 +1,128 @@
 <?php
-// An isolated election per browser. The public host never connects to the original voter database.
+declare(strict_types=1);
+
+// Each visitor gets one private, disposable practice election.
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
+session_name('practice_vote');
+session_set_cookie_params([
+    'lifetime' => 0, 'path' => '/', 'httponly' => true,
+    'secure' => PHP_SAPI !== 'cli-server', 'samesite' => 'Lax'
+]);
 session_start();
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: no-store');
-function escape($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+header("Content-Security-Policy: default-src 'self'; script-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+header('Referrer-Policy: no-referrer');
+header('Permissions-Policy: microphone=(), camera=(), geolocation=()');
+header('Cache-Control: private, no-store');
+header_remove('X-Powered-By');
+
+function escape(string $value): string {
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
-function go($page) {
+function go(string $page, string $message = ''): never {
+    if ($message !== '') $_SESSION['message'] = $message;
     header('Location: ' . $page, true, 303);
     exit;
 }
-function csrf() {
+function field(string $name): string {
+    return is_string($_POST[$name] ?? null) ? trim($_POST[$name]) : '';
+}
+function csrf(): void {
     echo '<input type="hidden" name="csrf" value="' . escape($_SESSION['csrf']) . '">';
 }
-if (!isset($_SESSION['csrf'])) {
-    $_SESSION['csrf'] = bin2hex(random_bytes(32));
-    $_SESSION['candidates'] = [
-        1 => ['Anita Rai', 'Representative', 26],
-        2 => ['Nabin Shah', 'Representative', 23],
-        3 => ['Mira Thapa', 'Representative', 18],
+function election(): void {
+    session_regenerate_id(true);
+    $_SESSION = [
+        'csrf' => bin2hex(random_bytes(32)), 'started' => time(),
+        'candidates' => [
+            1 => ['Anita Rai', 26],
+            2 => ['Nabin Shah', 23],
+            3 => ['Mira Thapa', 18]
+        ]
     ];
 }
+
+if (time() - ($_SESSION['started'] ?? 0) >= 3600) election();
+$page = basename($_SERVER['SCRIPT_NAME']);
+if (!in_array($page, ['index.php','voter.php','result.php','admin_dashboard.php','addcandidate.php'], true)) {
+    http_response_code(404);
+    exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+    if (!hash_equals($_SESSION['csrf'], field('csrf'))) {
         http_response_code(403);
-        exit('Session expired. <a href="/">Return home</a>');
+        exit('Your session expired. <a href="/">Restart the practice election</a>');
     }
-    $id = (int)($_POST['id'] ?? 0);
-    switch ($_POST['action'] ?? '') {
-        case 'add':
-            $name = trim((string)($_POST['candidate_name'] ?? ''));
-            $position = trim((string)($_POST['position'] ?? ''));
-            if ($name && $position && strlen($name) <= 120 && strlen($position) <= 80 && count($_SESSION['candidates']) < 25) {
-                $_SESSION['candidates'][] = [$name, $position, 0];
-            }
-            go('admin_dashboard.php');
-        case 'remove':
-            if ($id !== ($_SESSION['vote'] ?? null)) unset($_SESSION['candidates'][$id]);
-            go('admin_dashboard.php');
-        case 'vote':
-            if (!isset($_SESSION['vote']) && isset($_SESSION['candidates'][$id])) {
-                $_SESSION['vote'] = $id;
-                $_SESSION['candidates'][$id][2]++;
-            }
-            go('result.php');
-        case 'reset':
-            $_SESSION = [];
-            session_destroy();
-            go('/');
+    $action = field('action');
+    if ($action === 'reset') {
+        election();
+        go('/', 'A fresh practice election is ready.');
     }
-}
-function rows($mode) {
-    $number = 0;
-    foreach ($_SESSION['candidates'] as $id => [$name, $position, $count]) {
-        echo '<tr><td>' . ++$number . '</td><td>' . escape($name) . '</td><td>' . escape($position) . '</td><td>';
-        if ($mode === 'results') {
-            echo $count;
-        } elseif ($mode === 'vote' && isset($_SESSION['vote'])) {
-            echo $_SESSION['vote'] === $id ? 'Your vote' : '—';
-        } elseif ($mode === 'remove' && ($_SESSION['vote'] ?? null) === $id) {
-            echo 'Voted';
-        } else {
-            echo '<form method="post">';
-            csrf();
-            echo '<input type="hidden" name="id" value="' . $id . '"><button name="action" value="' . $mode . '">' . ucfirst($mode) . '</button></form>';
+    $routes = ['add'=>'addcandidate.php','vote'=>'voter.php','remove'=>'admin_dashboard.php'];
+    if (($routes[$action] ?? null) !== $page) {
+        http_response_code(400);
+        exit('Invalid action.');
+    }
+    if ($action === 'add') {
+        $name = field('candidate_name');
+        if (strlen($name) > 120 || !preg_match("/^[\\p{L}][\\p{L}\\p{M} .’'-]{1,39}$/uD", $name)) {
+            go($page, 'Enter a fictional name with 2 to 40 characters.');
         }
-        echo '</td></tr>';
+        foreach ($_SESSION['candidates'] as [$existing]) {
+            if (strcasecmp($existing, $name) === 0) go($page, 'This candidate is already on the ballot.');
+        }
+        if (count($_SESSION['candidates']) >= 25) go($page, 'The ballot is full. Remove a candidate first.');
+        $_SESSION['candidates'][] = [$name, 0];
+        go('admin_dashboard.php', 'Candidate added.');
     }
-    if (!$number) echo '<tr><td colspan="4">Add a candidate in the admin dashboard.</td></tr>';
+    $id = filter_var(field('id'), FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+    if (!$id || !isset($_SESSION['candidates'][$id])) go($page, 'Choose an existing candidate.');
+    if ($action === 'vote') {
+        if (isset($_SESSION['vote'])) go('result.php', 'You already voted in this election.');
+        $_SESSION['vote'] = $id;
+        $_SESSION['candidates'][$id][1]++;
+        go('result.php', 'Your practice vote was counted.');
+    }
+    if ($id === ($_SESSION['vote'] ?? null)) go($page, 'The candidate you voted for must stay on the ballot.');
+    if (count($_SESSION['candidates']) < 3) go($page, 'Keep at least two candidates on the ballot.');
+    unset($_SESSION['candidates'][$id]);
+    go($page, 'Candidate removed.');
+} elseif (!in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true)) {
+    header('Allow: GET, HEAD, POST');
+    http_response_code(405);
+    exit;
 }
-function navigation() { ?>
-<nav><a href="/">eMATADAN</a><a href="voter.php">Vote</a><a href="admin_dashboard.php">Manage</a><a href="result.php">Results</a>
-<form method="post"><?php csrf(); ?><button name="action" value="reset">Reset</button></form></nav>
-<p class="notice">Practice election · Fictional data · Only your browser session sees these changes.</p>
+
+function startPage(string $title): void {
+    global $page;
+    ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= escape($title) ?> · eMATADAN</title>
+    <link rel="stylesheet" href="/hosted.css">
+    <link rel="icon" href="/vote.svg" type="image/svg+xml">
+</head>
+<body>
+<header><nav>
+    <a class="logo" href="/"><span>✓</span>eMATADAN</a>
+    <?php foreach (['voter.php'=>'Vote','result.php'=>'Results','admin_dashboard.php'=>'Manage'] as $url=>$label): ?>
+    <a href="/<?= $url ?>" <?= $page === $url ? 'aria-current="page"' : '' ?>><?= $label ?></a>
+    <?php endforeach; ?>
+    <form method="post"><?php csrf(); ?><button name="action" value="reset">Reset</button></form>
+</nav></header>
+<main>
+<?php if (isset($_SESSION['message'])): ?>
+    <div class="message" role="status"><?= escape($_SESSION['message']) ?></div>
+    <?php unset($_SESSION['message']); ?>
+<?php endif; ?>
+<?php }
+function finishPage(): void { ?>
+</main>
+<footer>Practice election · Your changes are private to this browser session and expire after one hour.</footer>
+</body></html>
 <?php }
